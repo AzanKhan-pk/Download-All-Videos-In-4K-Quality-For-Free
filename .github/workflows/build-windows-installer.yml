@@ -93,13 +93,35 @@ jobs:
         run: |
           $version = "1.0.$env:GITHUB_RUN_NUMBER"
           @{ version = $version } | ConvertTo-Json | Set-Content -Path "build_info.json" -Encoding utf8
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name SaveVido --icon "static/savevido.ico" --add-data "templates;templates" --add-data "static;static" --add-data "build_info.json;." --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebEngineCore --exclude-module tkinter --exclude-module _tkinter --exclude-module test --exclude-module unittest --exclude-module pydoc --collect-all yt_dlp --collect-all curl_cffi --collect-all gallery_dl --collect-all flask --collect-all werkzeug --collect-all shiboken6 desktop_launcher.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name SaveVido --icon "static/savevido.ico" --add-data "templates;templates" --add-data "static;static" --add-data "build_info.json;." --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebEngineCore --exclude-module tkinter --exclude-module _tkinter --exclude-module test --exclude-module unittest --exclude-module pydoc --collect-all yt_dlp --collect-all yt_dlp_ejs --collect-all curl_cffi --collect-all gallery_dl --collect-all flask --collect-all werkzeug --collect-all shiboken6 desktop_launcher.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed with exit code $LASTEXITCODE." }
           $webEngineModule = Get-ChildItem "dist\SaveVido" -Filter "QtWebEngineWidgets*.pyd" -Recurse | Select-Object -First 1
           if (-not $webEngineModule) { throw "PySide6.QtWebEngineWidgets was not bundled. Refusing to create a broken installer." }
           Write-Host "Qt WebEngine Widgets module bundled: $($webEngineModule.FullName)"
           Copy-Item "build_info.json" "dist\\SaveVido\\build_info.json" -Force
 
+      - name: Bundle Deno JavaScript runtime for yt-dlp
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "2.9.10"
+          $archive = Join-Path $env:RUNNER_TEMP "deno-windows-x64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "deno-windows-x64"
+          $appRoot = Join-Path $env:GITHUB_WORKSPACE "dist\\SaveVido"
+          $url = "https://github.com/denoland/deno/releases/download/v$version/deno-x86_64-pc-windows-msvc.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 240
+          if ((Get-Item -LiteralPath $archive).Length -lt 1000000) {
+            throw "Deno archive is unexpectedly small."
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $deno = Get-ChildItem -LiteralPath $extract -Filter "deno.exe" -File -Recurse | Select-Object -First 1
+          if (-not $deno) { throw "Deno executable was not found in the official archive." }
+          $target = Join-Path $appRoot "deno.exe"
+          Copy-Item -LiteralPath $deno.FullName -Destination $target -Force
+          & $target --version
+          if ($LASTEXITCODE -ne 0) { throw "Bundled Deno runtime failed its version check." }
+          Write-Host "Bundled Deno $version for yt-dlp YouTube JavaScript challenge support."
+          
       - name: Build standalone incremental updater
         shell: pwsh
         run: |
