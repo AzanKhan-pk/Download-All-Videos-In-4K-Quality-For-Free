@@ -55,7 +55,7 @@ a{color:var(--lime);text-decoration:none}a:hover{color:var(--ink)}.wrap{width:mi
 <section class="hero">
 <div class="eyebrow">SAVEVIDO · QUICK HELP</div>
 <h1>How to use<br><em>SaveVido.</em></h1>
-<p>New here? Follow this simple guide to install SaveVido, download media, fix common errors and send feedback.</p>
+<p>New here? This guide explains the Windows workflow, what the available format list means, how to choose a download destination, why source links sometimes fail, and how to report a reproducible issue safely.</p><p class="updated">Guide reviewed: 26 December 2026 · Applies to the current Windows desktop workflow; individual screens may differ by app version.</p>
 <div class="hero-actions"><a class="button primary" href="#guide">Start guide ↓</a><a class="button" href="/">Open SaveVido ↗</a></div>
 </section>
 <section class="guide" id="guide">
@@ -91,6 +91,35 @@ a{color:var(--lime);text-decoration:none}a:hover{color:var(--ink)}.wrap{width:mi
 <details><summary>What if Fetch still fails?</summary><div class="detail">Send the exact error message and a safe public URL through feedback. Never include passwords or cookies.</div></details>
 <details><summary>Where are downloaded files saved?</summary><div class="detail">Check the download location in Advanced options or open the app's History panel.</div></details>
 </div>
+
+
+<section class="guide" id="formats">
+<div class="guide-head"><div><div class="eyebrow">UNDERSTANDING MEDIA</div><h2>Formats, quality and file size</h2></div><p>What the options mean before you start a transfer.</p></div>
+<article class="detail" style="padding:0 0 24px">
+<h3>Why formats differ between links</h3><p>The format list is generated from the media information exposed by the source at the time you fetch a link. It is not a fixed menu that SaveVido can guarantee for every post. One item may expose a single combined video file, while another may expose separate video and audio streams or audio-only formats.</p>
+<h3>Choosing a resolution</h3><p>A higher resolution can preserve more detail, but it usually creates a larger file and takes longer to transfer. The original source must actually provide that resolution. If the list stops at 720p, choosing 1080p elsewhere cannot create missing source data. For a small phone screen or quick reference copy, a lower available resolution may be sufficient; for editing or archiving your own content, consider the original source quality and available disk space.</p>
+<h3>Why audio and video may need to be combined</h3><p>Some services deliver audio and video as separate streams. A media-processing component such as FFmpeg may be required to combine them into one playable file. If SaveVido reports a merge or FFmpeg error, check that you installed the official complete Windows package and review the exact error. Avoid replacing executable files with downloads from unofficial mirrors.</p>
+<h3>Check the saved file</h3><p>After a job completes, open the destination folder and check that the file exists and plays in a trusted media player. A completed transfer means the file was written; it does not guarantee that the source itself was encoded correctly or that every media player supports its codec.</p>
+</article></section>
+<section class="guide" id="diagnostics">
+<div class="guide-head"><div><div class="eyebrow">DIAGNOSIS</div><h2>How to report a reproducible problem</h2></div><p>Useful details help distinguish a source issue from an app issue.</p></div>
+<article class="detail" style="padding:0 0 24px"><ol>
+<li><strong>Record the app version.</strong> Find the version shown by your installed SaveVido build. Include the actual version number.</li>
+<li><strong>Identify the failing step.</strong> Say whether the problem happens when pasting the URL, selecting Fetch, choosing a format, starting the download, merging streams or opening the saved file.</li>
+<li><strong>Copy the exact error.</strong> Preserve the error text and any reference code. Avoid paraphrasing it as simply “not working”.</li>
+<li><strong>Describe the environment.</strong> Include your Windows version, whether you are using a browser-session option, and whether the issue affects one public link or multiple unrelated links.</li>
+<li><strong>Protect private information.</strong> Share only a public page address if safe. Never attach browser cookie databases, passwords, authentication codes, private messages or files belonging to someone else.</li>
+<li><strong>Retry carefully.</strong> Check the source page in your browser, verify the internet connection, and retry once. Repeated rapid retries rarely fix a source-side block and can make diagnosis harder.</li>
+</ol><p>If you send a screenshot, crop it to the error panel and remove email addresses, profile details and unrelated browser tabs. You can send a report through the <a href="/#feedback">website feedback form</a>.</p></article></section>
+<section class="guide" id="privacy-safety">
+<div class="guide-head"><div><div class="eyebrow">PRIVACY & RESPONSIBLE USE</div><h2>Use the app with care</h2></div><p>Practical checks for protecting your device and other people's rights.</p></div>
+<article class="detail" style="padding:0 0 24px">
+<h3>Only save media you are allowed to use</h3><p>Use SaveVido for your own media, material you have permission to save, or content that is otherwise lawful to download. Respect the source service's terms, copyright, creator rights and privacy settings. Do not try to bypass DRM, paywalls, private-account restrictions or access controls.</p>
+<h3>Protect browser sessions</h3><p>Browser-session access, when supported by the installed version, can involve sensitive authentication data. Use it only with your own browser profile and account. Do not export or send cookies to anyone, including support. SaveVido support does not need your password or one-time verification code to diagnose an extraction error.</p>
+<h3>Verify software before installing</h3><p>Start from the official SaveVido website and follow its release link. Compare the package version and file name with the release notes. Keep Windows Security enabled and scan the installer. If the publisher or source cannot be verified, stop instead of disabling security protections.</p>
+<h3>Read the data policy</h3><p>The Privacy Policy explains website analytics choices, optional feedback information, local app history and the types of technical information described for troubleshooting. Read it before submitting contact or location details. Do not put passwords or private account content in a feedback message.</p>
+<p><a href="/privacy.html">Read the Privacy Policy</a> · <a href="/terms.html">Read the Terms of Use</a> · <a href="/support.html">Open Support</a></p>
+</article></section>
 
 <section class="feedback-section wrap" id="feedback">
 <div class="feedback-shell">
