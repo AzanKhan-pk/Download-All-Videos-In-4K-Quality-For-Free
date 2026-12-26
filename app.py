@@ -200,14 +200,41 @@ DOWNLOAD_JOBS_LOCK = threading.Lock()
 JOB_LAST_PERSISTED = {}
 JOB_PROGRESS_SAMPLES = {}
 
+def _find_bundled_binary(filename, subdirectory=None):
+    """Find optional binaries beside the frozen app or in PyInstaller resources."""
+    roots = [
+        Path(sys.executable).resolve().parent,
+        Path(getattr(sys, "_MEIPASS", BASE_DIR)).resolve(),
+        BASE_DIR,
+        BASE_DIR.parent,
+    ]
+    for root in roots:
+        candidate = root / subdirectory / filename if subdirectory else root / filename
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+# The Windows installer ships Deno beside SaveVido.exe. Put it on PATH so
+# yt-dlp can solve YouTube's JavaScript challenges using its default runtime.
+BUNDLED_DENO_PATH = _find_bundled_binary("deno.exe")
+if BUNDLED_DENO_PATH:
+    deno_dir = str(Path(BUNDLED_DENO_PATH).parent)
+    os.environ["PATH"] = deno_dir + os.pathsep + os.environ.get("PATH", "")
+
+_ffmpeg_name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+_ffprobe_name = "ffprobe.exe" if os.name == "nt" else "ffprobe"
+
 FFMPEG_PATH = (
     os.getenv("FFMPEG_PATH")
     or shutil.which("ffmpeg")
+    or _find_bundled_binary(_ffmpeg_name, "ffmpeg")
 )
 
 FFPROBE_PATH = (
     os.getenv("FFPROBE_PATH")
     or shutil.which("ffprobe")
+    or _find_bundled_binary(_ffprobe_name, "ffmpeg")
 )
 
 FFMPEG_AVAILABLE = bool(FFMPEG_PATH and FFPROBE_PATH)
