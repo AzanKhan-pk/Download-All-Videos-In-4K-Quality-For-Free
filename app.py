@@ -1430,13 +1430,24 @@ def estimate_media_sizes(info):
             elif video_size:
                 result[quality] = {"bytes": video_size, "approximate": True,
                     "height": int(video.get("height") or 0)}
-    audio_formats = [item for item in formats if item.get("acodec") not in (None, "none")]
-    if audio_formats:
-        audio = max(audio_formats, key=lambda item: (float(item.get("abr") or 0),
-            float(item.get("tbr") or 0)))
-        size, approximate = _format_size_bytes(audio)
-        if size:
-            result["audio"] = {"bytes": size, "approximate": approximate}
+    duration = info.get("duration")
+    try:
+        duration = float(duration)
+    except (TypeError, ValueError):
+        duration = 0
+    if duration > 0:
+        # MP3 is encoded at 192 kbps by the download pipeline.
+        result["audio"] = {"bytes": int(duration * 192000 / 8), "approximate": True}
+    else:
+        audio_only = [item for item in formats
+                      if item.get("acodec") not in (None, "none")
+                      and item.get("vcodec") in (None, "none")]
+        if audio_only:
+            audio = max(audio_only, key=lambda item: (float(item.get("abr") or 0),
+                float(item.get("tbr") or 0)))
+            size, approximate = _format_size_bytes(audio)
+            if size:
+                result["audio"] = {"bytes": size, "approximate": True}
     return result
 
 
@@ -1651,7 +1662,7 @@ def run_download_job(job_id):
             "progress_hooks": [progress_hook(job_id)],
             "continuedl": True,
             "nopart": False,
-            "writethumbnail": True,
+            "writethumbnail": bool(FFMPEG_AVAILABLE),
         })
 
         if mode == "audio":
@@ -1673,10 +1684,11 @@ def run_download_job(job_id):
                 "Quality=%s, selected height=%s", quality, source_height
             )
             options["format"] = selected_format
-            options["postprocessors"] = [
-                {"key": "FFmpegMetadata"},
-                {"key": "EmbedThumbnail"},
-            ]
+            if FFMPEG_AVAILABLE:
+                options["postprocessors"] = [
+                    {"key": "FFmpegMetadata"},
+                    {"key": "EmbedThumbnail"},
+                ]
             file_type = "VIDEO"
 
         options = apply_site_request_options(url, options)
