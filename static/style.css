@@ -1084,3 +1084,7 @@ body.registration-open{overflow:hidden}
 .registration-compact .registration-more{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .registration-compact .registration-check{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .registration-compact .registration-check input{width:15px;max-width:15px}
+
+
+/* Selected source-format size estimate */
+.quality-size{margin:9px 0 0;color:var(--muted,#9aa6b2);font-size:.82rem;line-height:1.45;min-height:1.2em}
