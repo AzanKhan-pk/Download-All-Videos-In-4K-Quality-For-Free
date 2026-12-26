@@ -603,6 +603,7 @@
             </button>
 
           </div>
+          <p id="qualitySize" class="quality-size">Fetch a media link to see the source size estimate.</p>
 
         </div>
 
@@ -1244,7 +1245,7 @@
         <textarea id="comment" required minlength="3" maxlength="4000" rows="5" placeholder="Tell us what happened or suggest an improvement"></textarea>
 
 <input type="text" id="feedbackWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">
-        <p class="feedback-privacy-note">Your name, message and one contact method are required. On the first desktop-app launch only, SaveVido asks whether you want to share your location. It is optional and never collected in the background.</p>
+        <p class="feedback-privacy-note">Your name, message and one contact method are required. SaveVido does not request location access.</p>
 
         <button class="solid-btn" type="submit">Send feedback <span>↗</span></button>
         <div id="commentStatus" class="status" role="status" aria-live="polite"></div>
@@ -1440,7 +1441,7 @@
   <section id="registrationPrompt" role="dialog" aria-modal="true" aria-labelledby="registrationTitle" hidden>
     <div class="registration-card registration-compact">
       <div class="registration-title-row"><div><p class="eyebrow">SAVEVIDO · CONTACT DETAILS</p><h2 id="registrationTitle">Submitting details</h2></div><button id="registrationCloseBtn" class="registration-close" type="button" aria-label="Close details">×</button></div>
-      <p class="registration-intro">Not an account. Your details are stored privately so we can contact you only where you allow. You can skip.</p>
+      <p class="registration-intro">Not an account. Submit your contact details so SaveVido can associate your feedback with your submission.</p>
       <div id="registrationConfirm" hidden><p>Are your details still correct?</p><button id="registrationConfirmBtn" type="button" class="solid-btn">Yes, correct</button> <button id="registrationEditBtn" type="button">Update</button></div>
       <form id="registrationForm">
         <label for="registrationName">YOUR NAME</label><input id="registrationName" autocomplete="name" maxlength="80" placeholder="Enter your name">
@@ -1453,8 +1454,6 @@
       </form><p id="registrationStatus" role="status" aria-live="polite"></p>
     </div>
   </section>
-
-  <section id="locationConsentPrompt" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" hidden><div class="location-consent-card"><p class="eyebrow">OPTIONAL · ONE TIME</p><h2 id="locationConsentTitle">Allow your location for our database?</h2><p>If you allow, SaveVido records download successes and errors, source links and download details, with a fresh location when a download finishes or fails and when you exit. Records are linked to your submitted contact details using a session ID. Location is not tracked continuously. Choose Not now to use the app without sending activity.</p><button id="locationAllowBtn" type="button" class="solid-btn">Allow for database</button> <button id="locationDenyBtn" type="button">Not now</button><p id="locationConsentStatus" role="status"></p></div></section>
 
   <!-- MAIN JAVASCRIPT -->
 
