@@ -54,7 +54,7 @@ try:
 except OSError:
     DOWNLOAD_ROOT = (Path.home() / "Downloads" / "SaveVido").expanduser()
     DOWNLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-JOBS_ROOT = DOWNLOAD_ROOT / ".jobs"
+JOBS_ROOT = APP_DATA_DIR / "jobs"
 JOBS_ROOT.mkdir(parents=True, exist_ok=True)
 
 app = Flask(
@@ -122,7 +122,8 @@ configure_telemetry()
 
 
 def send_telemetry(event_type, source_url=None, error=None, file_type=None, job_id=None, title=None, quality=None, filename=None, file_size=None):
-    """Send only events covered by the user's consent, without delaying downloads."""
+    """Only explicit registration and feedback submissions are transmitted."""
+    return
     allowed = {"app_open", "app_heartbeat", "download_succeeded", "download_failed", "download_incomplete"}
     if event_type not in allowed or not (TELEMETRY_ENABLED or TELEMETRY_ACTIVITY_ENABLED):
         return
@@ -320,7 +321,7 @@ def load_download_location():
         try:
             candidate.mkdir(parents=True, exist_ok=True)
             DOWNLOAD_ROOT = candidate.resolve()
-            JOBS_ROOT = DOWNLOAD_ROOT / ".jobs"
+            JOBS_ROOT = APP_DATA_DIR / "jobs"
             JOBS_ROOT.mkdir(parents=True, exist_ok=True)
         except OSError:
             app.logger.exception("Could not restore SaveVido download folder")
@@ -1372,6 +1373,73 @@ def choose_video_format(info, requested_height):
     return selected, source_height
 
 
+
+def _format_size_bytes(item):
+    if not isinstance(item, dict):
+        return None, False
+    exact = item.get("filesize")
+    approximate = item.get("filesize_approx")
+    value = exact if isinstance(exact, (int, float)) and exact > 0 else approximate
+    if isinstance(value, (int, float)) and value > 0:
+        return int(value), exact is None
+    return None, False
+
+
+def estimate_media_sizes(info):
+    """Estimate from yt-dlp source-format metadata; do not invent a bitrate."""
+    formats = [item for item in (info.get("formats") or []) if isinstance(item, dict)]
+    result = {}
+    heights = []
+    for item in formats:
+        height = item.get("height")
+        if height and item.get("vcodec") not in (None, "none"):
+            try:
+                heights.append(int(height))
+            except (TypeError, ValueError):
+                pass
+    for quality, requested_height in QUALITY_HEIGHTS.items():
+        eligible = [item for item in formats if item.get("height")
+                    and item.get("vcodec") not in (None, "none")
+                    and int(item.get("height") or 0) <= requested_height]
+        if not eligible and heights:
+            lowest = min(heights)
+            eligible = [item for item in formats if int(item.get("height") or 0) == lowest
+                        and item.get("vcodec") not in (None, "none")]
+        muxed = [item for item in eligible if item.get("acodec") not in (None, "none")]
+        if muxed:
+            selected = max(muxed, key=lambda item: (int(item.get("height") or 0),
+                float(item.get("tbr") or 0), float(item.get("preference") or 0)))
+            size, approximate = _format_size_bytes(selected)
+            if size:
+                result[quality] = {"bytes": size, "approximate": approximate,
+                                   "height": int(selected.get("height") or 0)}
+            continue
+        if FFMPEG_AVAILABLE and eligible:
+            video = max(eligible, key=lambda item: (int(item.get("height") or 0),
+                float(item.get("tbr") or 0), float(item.get("preference") or 0)))
+            audio_formats = [item for item in formats if item.get("acodec") not in (None, "none")
+                             and item.get("vcodec") in (None, "none")]
+            audio = max(audio_formats, key=lambda item: (float(item.get("abr") or 0),
+                float(item.get("tbr") or 0)), default=None)
+            video_size, video_approx = _format_size_bytes(video)
+            audio_size, audio_approx = _format_size_bytes(audio)
+            if video_size and audio_size:
+                result[quality] = {"bytes": video_size + audio_size,
+                    "approximate": video_approx or audio_approx,
+                    "height": int(video.get("height") or 0)}
+            elif video_size:
+                result[quality] = {"bytes": video_size, "approximate": True,
+                    "height": int(video.get("height") or 0)}
+    audio_formats = [item for item in formats if item.get("acodec") not in (None, "none")]
+    if audio_formats:
+        audio = max(audio_formats, key=lambda item: (float(item.get("abr") or 0),
+            float(item.get("tbr") or 0)))
+        size, approximate = _format_size_bytes(audio)
+        if size:
+            result["audio"] = {"bytes": size, "approximate": approximate}
+    return result
+
+
 def new_download_job(url, mode, quality):
     job_id = uuid.uuid4().hex
     temp_dir = JOBS_ROOT / job_id
@@ -1583,17 +1651,18 @@ def run_download_job(job_id):
             "progress_hooks": [progress_hook(job_id)],
             "continuedl": True,
             "nopart": False,
+            "writethumbnail": True,
         })
 
         if mode == "audio":
             if not FFMPEG_AVAILABLE:
                 raise RuntimeError("MP3 conversion requires FFmpeg and ffprobe.")
             options["format"] = "bestaudio/best"
-            options["postprocessors"] = [{
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": "mp3",
-                "preferredquality": "192",
-            }]
+            options["postprocessors"] = [
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"},
+                {"key": "FFmpegMetadata"},
+                {"key": "EmbedThumbnail"},
+            ]
             file_type = "MP3"
         else:
             requested_height = QUALITY_HEIGHTS.get(quality, 720)
@@ -1604,6 +1673,10 @@ def run_download_job(job_id):
                 "Quality=%s, selected height=%s", quality, source_height
             )
             options["format"] = selected_format
+            options["postprocessors"] = [
+                {"key": "FFmpegMetadata"},
+                {"key": "EmbedThumbnail"},
+            ]
             file_type = "VIDEO"
 
         options = apply_site_request_options(url, options)
@@ -1692,61 +1765,6 @@ def run_download_job(job_id):
             )
 
 
-@app.route("/api/location-consent", methods=["GET", "POST"])
-def location_consent():
-    """Persist the one-time location choice locally for this Windows installation."""
-    consent_file = APP_DATA_DIR / "location-consent.json"
-    if request.method == "GET":
-        try:
-            value = json.loads(consent_file.read_text(encoding="utf-8"))
-            decision = value.get("decision") if isinstance(value, dict) else None
-        except (OSError, ValueError, TypeError):
-            decision = None
-        return jsonify({"decision": decision if decision in ("allowed", "denied") else None})
-    payload = request.get_json(silent=True) or {}
-    decision = str(payload.get("decision") or "").strip().lower()
-    if decision not in ("allowed", "denied"):
-        return jsonify({"error": "Invalid location consent choice."}), 400
-    try:
-        consent_file.write_text(json.dumps({"decision": decision, "updated_at": now_iso()}), encoding="utf-8")
-        if decision == "denied":
-            (APP_DATA_DIR / "shared-location.json").unlink(missing_ok=True)
-    except OSError:
-        return jsonify({"error": "Could not save this setting on your device."}), 500
-    return jsonify({"ok": True, "decision": decision})
-
-
-@app.post("/api/location-capture")
-def location_capture():
-    """Store a fresh location only after the existing first-launch consent was allowed."""
-    consent_file = APP_DATA_DIR / "location-consent.json"
-    shared_file = APP_DATA_DIR / "shared-location.json"
-    try:
-        consent = json.loads(consent_file.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        consent = {}
-    if consent.get("decision") != "allowed":
-        shared_file.unlink(missing_ok=True)
-        return jsonify({"ok": False, "error": "Location sharing was not allowed."}), 403
-    payload = request.get_json(silent=True) or {}
-    if payload.get("clear") is True:
-        shared_file.unlink(missing_ok=True)
-        return jsonify({"ok": True, "cleared": True})
-    try:
-        lat, lon = float(payload.get("latitude")), float(payload.get("longitude"))
-        accuracy = float(payload.get("location_accuracy_m", 0))
-        if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 0 <= accuracy <= 100000):
-            raise ValueError("invalid coordinates")
-        captured_at = datetime.now(timezone.utc).isoformat()
-        shared_file.write_text(json.dumps({
-            "latitude": lat, "longitude": lon,
-            "location_accuracy_m": accuracy, "captured_at": captured_at
-        }), encoding="utf-8")
-        return jsonify({"ok": True, "captured_at": captured_at})
-    except (OSError, TypeError, ValueError):
-        return jsonify({"ok": False, "error": "Could not save the shared location."}), 400
-
-
 @app.get("/api/client-session")
 def client_session():
     return jsonify({"session_id": get_or_create_client_session()})
@@ -1784,37 +1802,6 @@ def registration_state():
     except OSError:
         return jsonify({"ok": False, "error": "Could not save registration on this device."}), 500
     return jsonify({"ok": True, "registration": saved})
-
-
-@app.route("/api/download-activity-consent", methods=["GET", "POST"])
-def download_activity_consent():
-    global TELEMETRY_ACTIVITY_ENABLED, TELEMETRY_SOURCE_URLS_ENABLED
-    consent_file = APP_DATA_DIR / "download-activity-consent.json"
-    if request.method == "GET":
-        try:
-            saved = json.loads(consent_file.read_text(encoding="utf-8"))
-            enabled = saved.get("enabled") is True
-            source_urls = bool(enabled and saved.get("source_urls", True))
-        except (OSError, ValueError, TypeError):
-            enabled = TELEMETRY_ACTIVITY_ENABLED is True
-            source_urls = bool(enabled and TELEMETRY_SOURCE_URLS_ENABLED)
-        TELEMETRY_ACTIVITY_ENABLED = enabled
-        TELEMETRY_SOURCE_URLS_ENABLED = source_urls
-        if enabled:
-            get_or_create_client_session()
-        return jsonify({"ok": True, "enabled": enabled})
-    payload = request.get_json(silent=True) or {}
-    enabled = payload.get("enabled") is True
-    try:
-        consent_file.write_text(json.dumps({"enabled": enabled, "source_urls": enabled, "updated_at": now_iso()}), encoding="utf-8")
-    except OSError:
-        return jsonify({"ok": False, "error": "Could not save the download activity preference."}), 500
-    TELEMETRY_ACTIVITY_ENABLED = enabled
-    TELEMETRY_SOURCE_URLS_ENABLED = enabled
-    if enabled:
-        get_or_create_client_session()
-        send_telemetry("app_open")
-    return jsonify({"ok": True, "enabled": enabled})
 
 
 @app.get("/share")
@@ -1944,6 +1931,7 @@ def api_info():
                 "duration": format_duration(info),
                 "views": format_views(info),
                 "thumbnail": info.get("thumbnail"),
+                "quality_sizes": estimate_media_sizes(info),
                 "platform": platform_for(url),
                 "url": url,
             },
@@ -2383,7 +2371,8 @@ def set_download_location():
         selected_path.mkdir(parents=True, exist_ok=True)
         if not selected_path.is_dir():
             raise ValueError("The selected download location is not a folder.")
-        jobs_path = selected_path / ".jobs"
+        # Keep resumable workspaces outside the selected downloads folder.
+        jobs_path = APP_DATA_DIR / "jobs"
         jobs_path.mkdir(parents=True, exist_ok=True)
         with get_db() as connection:
             connection.execute(
