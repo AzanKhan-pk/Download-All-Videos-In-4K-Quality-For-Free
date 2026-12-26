@@ -941,27 +941,6 @@ const historyClose = $("#historyClose");
 const historyBackdrop = $("#historyBackdrop");
 const historyList = $("#historyList");
 const historyCount = $("#historyCount");
-const enableNotificationsButton = $("#enableNotificationsBtn");
-let lastNotificationUpdate = 0;
-
-enableNotificationsButton?.addEventListener("click", async () => {
-  if (!("Notification" in window)) {
-    alert("This browser does not support notifications.");
-    return;
-  }
-  try {
-    const permission = await Notification.requestPermission();
-    if (permission === "granted") {
-      enableNotificationsButton.textContent = "Notifications enabled";
-      enableNotificationsButton.disabled = true;
-    } else {
-      alert("Please allow notifications for SaveVido in your browser settings.");
-    }
-  } catch (error) {
-    alert(error.message || "Could not enable notifications.");
-  }
-});
-
 async function postDownloadNotification(title, body, tag) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   if (!("serviceWorker" in navigator)) return;
