@@ -953,6 +953,15 @@ def _is_platform_image_url(media_url, platform):
         extension = Path(parsed.path).suffix.lower()
         if extension:
             return extension in IMAGE_EXTENSIONS
+        if platform == "Pinterest":
+            # Pinterest sometimes serves image CDN URLs without a filename
+            # extension (or with the format carried in query parameters).
+            # The download endpoint still verifies the actual Content-Type
+            # before putting the response into the ZIP.
+            return (
+                host == "i.pinimg.com"
+                or host.endswith(".pinimg.com")
+            ) and bool(parsed.path and parsed.path != "/")
         if platform == "Facebook":
             return (
                 host.endswith("fbcdn.net") or host.endswith("fbsbx.com")
