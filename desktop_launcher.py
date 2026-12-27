@@ -7,7 +7,12 @@ if sys.platform == "win32":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AZANKHAN.SaveVido")
     except Exception:
         pass
-os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --disable-gpu-compositing")
+os.environ.setdefault(
+    "QTWEBENGINE_CHROMIUM_FLAGS",
+    "--disable-gpu --disable-gpu-compositing --disable-background-networking "
+    "--disable-extensions --disable-sync --disable-translate "
+    "--disable-default-apps --disable-component-update"
+)
 os.environ.setdefault("QT_OPENGL", "software")
 from PySide6.QtCore import QObject, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices
@@ -22,7 +27,7 @@ from app import app
 
 HOST, PORT = "127.0.0.1", int(os.getenv("PORT", "5000"))
 APP_URL = f"http://{HOST}:{PORT}"
-REPO = "AzanKhan-pk/conver-my-files-to-installer-and-apk-with-GPT"
+REPO = "AzanKhan-pk/Download-All-Videos-In-4K-Quality-For-Free"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP_ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", APP_ROOT))
