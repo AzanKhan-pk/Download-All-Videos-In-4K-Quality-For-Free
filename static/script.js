@@ -329,7 +329,9 @@ fetchButton.addEventListener("click", async () => {
     "Fetch media ↗"
   );
 
-  setStatus("Reading public media details...");
+  setStatus("Checking the link and available formats...");
+  const qualitySize = $("#qualitySize");
+  if (qualitySize) qualitySize.textContent = "Checking available formats and estimating file size…";
   resultBox.hidden = true;
   currentVideo = null;
   currentImages = null;
@@ -425,6 +427,11 @@ fetchButton.addEventListener("click", async () => {
             || path.startsWith("/photos/") || path.startsWith("/posts/")
           )) return "Facebook";
           if (isInstagram && path.startsWith("/p/")) return "Instagram";
+          const isPinterest = host === "pinterest.com" || host.endsWith(".pinterest.com")
+            || host === "pin.it" || host.endsWith(".pin.it");
+          if (isPinterest) return "Pinterest";
+          if ((host === "tiktok.com" || host.endsWith(".tiktok.com"))
+              && path.startsWith("/photo/")) return "TikTok";
           return "";
         } catch (_) {
           return "";
@@ -460,6 +467,8 @@ fetchButton.addEventListener("click", async () => {
     }
   } catch (error) {
     resultBox.hidden = true;
+    const qualitySize = $("#qualitySize");
+    if (qualitySize) qualitySize.textContent = "Size unavailable because media details could not be read.";
     const message = error.message || "Something went wrong.";
     const needsLogin = /login|log in|sign.?in|authentication|cookies required|private video|not authorized/i.test(message);
     showErrorWithFeedback(
