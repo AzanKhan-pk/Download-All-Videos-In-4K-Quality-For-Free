@@ -1381,7 +1381,7 @@ def _format_size_bytes(item):
     approximate = item.get("filesize_approx")
     value = exact if isinstance(exact, (int, float)) and exact > 0 else approximate
     if isinstance(value, (int, float)) and value > 0:
-        return int(value), exact is None
+        return int(value), not (isinstance(exact, (int, float)) and exact > 0)
     return None, False
 
 
