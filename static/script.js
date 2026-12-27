@@ -108,6 +108,8 @@ function updateQualityLabel() {
 function renderImageResult(images) {
   currentImages = images;
   currentVideo = null;
+  const qualitySize = $("#qualitySize");
+  if (qualitySize) qualitySize.textContent = "Individual image sizes are not available in this gallery preview.";
 
   const thumbnails = images.map((image) => `
     <figure class="image-gallery-item">
