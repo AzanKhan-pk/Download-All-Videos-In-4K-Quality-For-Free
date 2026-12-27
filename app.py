@@ -705,7 +705,7 @@ def find_stop_signal(error):
 
 def base_ydl_options(browser_cookies=None):
     options = {
-        # Shorter retry/timeout windows keep metadata fetching responsive.
+        # Short metadata timeouts prevent a single stalled host from freezing a fetch for too long.
         "retries": 2,
         "fragment_retries": 2,
         "extractor_retries": 1,
@@ -1275,7 +1275,7 @@ def get_media_info(url, browser_cookies=None):
     options.update({
         "retries": 1,
         "extractor_retries": 1,
-        "socket_timeout": 18,
+        "socket_timeout": 10,
     })
     try:
         return extract_info_with_retry(url, download=False, options=options)
@@ -1385,67 +1385,126 @@ def _format_size_bytes(item):
     return None, False
 
 
-def estimate_media_sizes(info):
-    """Estimate from yt-dlp source-format metadata; do not invent a bitrate."""
-    formats = [item for item in (info.get("formats") or []) if isinstance(item, dict)]
-    result = {}
-    heights = []
-    for item in formats:
-        height = item.get("height")
-        if height and item.get("vcodec") not in (None, "none"):
-            try:
-                heights.append(int(height))
-            except (TypeError, ValueError):
-                pass
-    for quality, requested_height in QUALITY_HEIGHTS.items():
-        eligible = [item for item in formats if item.get("height")
-                    and item.get("vcodec") not in (None, "none")
-                    and int(item.get("height") or 0) <= requested_height]
-        if not eligible and heights:
-            lowest = min(heights)
-            eligible = [item for item in formats if int(item.get("height") or 0) == lowest
-                        and item.get("vcodec") not in (None, "none")]
-        muxed = [item for item in eligible if item.get("acodec") not in (None, "none")]
-        if muxed:
-            selected = max(muxed, key=lambda item: (int(item.get("height") or 0),
-                float(item.get("tbr") or 0), float(item.get("preference") or 0)))
-            size, approximate = _format_size_bytes(selected)
-            if size:
-                result[quality] = {"bytes": size, "approximate": approximate,
-                                   "height": int(selected.get("height") or 0)}
-            continue
-        if FFMPEG_AVAILABLE and eligible:
-            video = max(eligible, key=lambda item: (int(item.get("height") or 0),
-                float(item.get("tbr") or 0), float(item.get("preference") or 0)))
-            audio_formats = [item for item in formats if item.get("acodec") not in (None, "none")
-                             and item.get("vcodec") in (None, "none")]
-            audio = max(audio_formats, key=lambda item: (float(item.get("abr") or 0),
-                float(item.get("tbr") or 0)), default=None)
-            video_size, video_approx = _format_size_bytes(video)
-            audio_size, audio_approx = _format_size_bytes(audio)
-            if video_size and audio_size:
-                result[quality] = {"bytes": video_size + audio_size,
-                    "approximate": video_approx or audio_approx,
-                    "height": int(video.get("height") or 0)}
-            elif video_size:
-                result[quality] = {"bytes": video_size, "approximate": True,
-                    "height": int(video.get("height") or 0)}
-    duration = info.get("duration")
+def _safe_positive_float(value):
     try:
-        duration = float(duration)
-    except (TypeError, ValueError):
-        duration = 0
+        number = float(value)
+        return number if number > 0 else 0.0
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+
+
+def _estimated_format_bytes(item, duration):
+    """Use reported size first, then the source's own bitrate and duration."""
+    size, approximate = _format_size_bytes(item)
+    if size:
+        return size, approximate
+    bitrate_kbps = _safe_positive_float(
+        item.get("tbr") or item.get("abr")
+    )
+    if duration > 0 and bitrate_kbps > 0:
+        return int(duration * bitrate_kbps * 1000 / 8), True
+    return None, True
+
+
+def estimate_media_sizes(info):
+    """Estimate selected output sizes from source metadata, never a made-up bitrate."""
+    formats = [
+        item for item in (info.get("formats") or [])
+        if isinstance(item, dict)
+    ]
+    duration = _safe_positive_float(info.get("duration"))
+    result = {}
+
+    video_formats = []
+    for item in formats:
+        height = _safe_positive_float(item.get("height"))
+        if height and item.get("vcodec") not in (None, "none"):
+            video_formats.append((int(height), item))
+
+    def quality_key(item):
+        return (
+            _safe_positive_float(item.get("height")),
+            _safe_positive_float(item.get("tbr")),
+            _safe_positive_float(item.get("preference")),
+        )
+
+    for quality, requested_height in QUALITY_HEIGHTS.items():
+        eligible = [
+            item for height, item in video_formats
+            if height <= requested_height
+        ]
+        if not eligible and video_formats:
+            lowest_height = min(height for height, _ in video_formats)
+            eligible = [
+                item for height, item in video_formats
+                if height == lowest_height
+            ]
+        if not eligible:
+            continue
+
+        muxed = [
+            item for item in eligible
+            if item.get("acodec") not in (None, "none")
+        ]
+        if muxed:
+            selected = max(muxed, key=quality_key)
+            size, approximate = _estimated_format_bytes(selected, duration)
+            if size:
+                result[quality] = {
+                    "bytes": size,
+                    "approximate": approximate,
+                    "height": int(_safe_positive_float(selected.get("height"))),
+                }
+            continue
+
+        if FFMPEG_AVAILABLE:
+            video = max(eligible, key=quality_key)
+            audio_formats = [
+                item for item in formats
+                if item.get("acodec") not in (None, "none")
+                and item.get("vcodec") in (None, "none")
+            ]
+            audio = max(
+                audio_formats,
+                key=lambda item: (
+                    _safe_positive_float(item.get("abr")),
+                    _safe_positive_float(item.get("tbr")),
+                ),
+                default=None,
+            )
+            video_size, video_approx = _estimated_format_bytes(video, duration)
+            audio_size, audio_approx = (
+                _estimated_format_bytes(audio, duration)
+                if audio else (None, True)
+            )
+            if video_size and audio_size:
+                result[quality] = {
+                    "bytes": video_size + audio_size,
+                    "approximate": video_approx or audio_approx,
+                    "height": int(_safe_positive_float(video.get("height"))),
+                }
+
+    # The audio conversion uses a fixed 192 kbps encoder setting.
     if duration > 0:
-        # MP3 is encoded at 192 kbps by the download pipeline.
-        result["audio"] = {"bytes": int(duration * 192000 / 8), "approximate": True}
+        result["audio"] = {
+            "bytes": int(duration * 192000 / 8),
+            "approximate": True,
+        }
     else:
-        audio_only = [item for item in formats
-                      if item.get("acodec") not in (None, "none")
-                      and item.get("vcodec") in (None, "none")]
+        audio_only = [
+            item for item in formats
+            if item.get("acodec") not in (None, "none")
+            and item.get("vcodec") in (None, "none")
+        ]
         if audio_only:
-            audio = max(audio_only, key=lambda item: (float(item.get("abr") or 0),
-                float(item.get("tbr") or 0)))
-            size, approximate = _format_size_bytes(audio)
+            audio = max(
+                audio_only,
+                key=lambda item: (
+                    _safe_positive_float(item.get("abr")),
+                    _safe_positive_float(item.get("tbr")),
+                ),
+            )
+            size, _ = _estimated_format_bytes(audio, duration)
             if size:
                 result["audio"] = {"bytes": size, "approximate": True}
     return result
