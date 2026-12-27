@@ -1088,3 +1088,29 @@ body.registration-open{overflow:hidden}
 
 /* Selected source-format size estimate */
 .quality-size{margin:9px 0 0;color:var(--muted,#9aa6b2);font-size:.82rem;line-height:1.45;min-height:1.2em}
+
+
+/* Low-resource profile for the native desktop window. */
+html.savevido-desktop *,
+html.savevido-desktop *::before,
+html.savevido-desktop *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  caret-color: auto;
+}
+html.savevido-desktop .signal,
+html.savevido-desktop .result,
+html.savevido-desktop .download-progress-panel,
+html.savevido-desktop .tool-panel,
+html.savevido-desktop .history-drawer,
+html.savevido-desktop .registration-card {
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.savevido-desktop .quality-size {
+  min-height: 1.4em;
+  contain: content;
+}
