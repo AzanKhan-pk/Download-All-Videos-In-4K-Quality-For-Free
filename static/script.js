@@ -309,6 +309,21 @@ document.querySelectorAll(".quality-grid button").forEach((button) => {
   });
 });
 
+async function fetchWithTimeout(url, options, timeoutMs = 28000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error("Fetch timed out. The source website did not respond in time. Check your connection or try another public link.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let fetchInProgress = false;
 
 fetchButton.addEventListener("click", async () => {
@@ -373,7 +388,7 @@ fetchButton.addEventListener("click", async () => {
 
     if (isImageCandidate) {
       try {
-        const imageResponse = await fetch("/api/images/info", {
+        const imageResponse = await fetchWithTimeout("/api/images/info", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url, ...getImageSessionOptions() })
@@ -448,7 +463,7 @@ fetchButton.addEventListener("click", async () => {
         );
       }
 
-      const response = await fetch("/api/info", {
+      const response = await fetchWithTimeout("/api/info", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url, ...getImageSessionOptions() })
