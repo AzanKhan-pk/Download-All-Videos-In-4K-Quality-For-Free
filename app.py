@@ -1273,9 +1273,16 @@ def get_media_info(url, browser_cookies=None):
     # session, and opening Chrome's locked cookie database would break them.
     options = base_ydl_options()
     options.update({
-        "retries": 1,
-        "extractor_retries": 1,
-        "socket_timeout": 10,
+        # Metadata requests must fail promptly instead of holding the UI in a
+        # loading state through repeated network attempts.
+        "retries": 0,
+        "fragment_retries": 1,
+        "extractor_retries": 0,
+        "socket_timeout": 8,
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "cachedir": False,
     })
     try:
         return extract_info_with_retry(url, download=False, options=options)
@@ -1292,9 +1299,14 @@ def get_media_info(url, browser_cookies=None):
     # cookiesfrombrowser retry, using the profile the user selected.
     cookie_options = base_ydl_options(browser_cookies=browser_cookies)
     cookie_options.update({
-        "retries": 1,
-        "extractor_retries": 1,
-        "socket_timeout": 18,
+        "retries": 0,
+        "fragment_retries": 1,
+        "extractor_retries": 0,
+        "socket_timeout": 12,
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "cachedir": False,
     })
     info = extract_info_with_retry(url, download=False, options=cookie_options)
     if isinstance(info, dict):
